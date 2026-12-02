@@ -1,0 +1,423 @@
+// AI Dev Center — modelo de dados (spec seção 13)
+// REGRA: nenhuma tabela armazena tokens, senhas ou segredos em claro.
+// Tokens de sessão e de dispositivo são guardados apenas como hash SHA-256.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  DEVELOPER
+  AUDITOR
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+}
+
+enum DeviceStatus {
+  ONLINE
+  OFFLINE
+  REVOKED
+}
+
+enum PairingStatus {
+  PENDING
+  APPROVED
+  DENIED
+  EXPIRED
+  CONSUMED
+}
+
+enum ExecutionMode {
+  SUPERVISED
+  HYBRID
+  AUTONOMOUS
+}
+
+enum MissionStatus {
+  PLANNING
+  AWAITING_PLAN_APPROVAL
+  RUNNING
+  AWAITING_APPROVAL
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum TaskStatus {
+  BACKLOG
+  PLANNED
+  AWAITING_APPROVAL
+  QUEUED
+  RUNNING
+  IN_REVIEW
+  TESTING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum TaskKind {
+  PLAN
+  ANALYZE
+  IMPLEMENT
+  TEST
+  REVIEW
+  DOCUMENT
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum ApprovalAction {
+  PLAN
+  TASK_EXECUTION
+  CRITICAL_OPERATION
+}
+
+enum SessionStatus {
+  STARTING
+  ACTIVE
+  CLOSED
+  FAILED
+}
+
+model User {
+  id                 String     @id @default(cuid())
+  externalIdentityId String?    @unique
+  identityProvider   String     @default("dev")
+  name               String
+  email              String     @unique
+  role               Role       @default(DEVELOPER)
+  status             UserStatus @default(ACTIVE)
+  /// { defaultAgent, autoSelectAgent, defaultMode, onboardingCompleted }
+  settings           Json       @default("{}")
+  lastLoginAt        DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  sessions      UserSession[]
+  devices       Device[]
+  projects      Project[]
+  missions      Mission[]
+  tasks         Task[]
+  approvals     Approval[]
+  agentSessions AgentSession[]
+  notifications Notification[]
+}
+
+model UserSession {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique
+  userAgent  String?
+  ipAddress  String?
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model DevicePairing {
+  id                   String        @id @default(cuid())
+  userCode             String        @unique
+  pollSecretHash       String
+  deviceName           String
+  operatingSystem      String
+  desktopAgentVersion  String
+  publicKeyFingerprint String?
+  status               PairingStatus @default(PENDING)
+  userId               String?
+  deviceId             String?
+  ipAddress            String?
+  expiresAt            DateTime
+  approvedAt           DateTime?
+  createdAt            DateTime      @default(now())
+}
+
+model Device {
+  id                   String       @id @default(cuid())
+  userId               String
+  name                 String
+  operatingSystem      String
+  desktopAgentVersion  String
+  publicKeyFingerprint String?
+  tokenHash            String       @unique
+  tokenExpiresAt       DateTime
+  tokenRotatedAt       DateTime     @default(now())
+  status               DeviceStatus @default(OFFLINE)
+  paused               Boolean      @default(false)
+  lastSeenAt           DateTime?
+  lastIp               String?
+  revokedAt            DateTime?
+  revokedById          String?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agents        AgentInstallation[]
+  projects      Project[]
+  missions      Mission[]
+  tasks         Task[]
+  agentSessions AgentSession[]
+
+  @@index([userId])
+}
+
+model AgentInstallation {
+  id                   String   @id @default(cuid())
+  deviceId             String
+  agentType            String
+  version              String?
+  minimumVersion       String?
+  installationStatus   String
+  authenticationStatus String
+  authMethod           String   @default("unknown")
+  capabilities         Json
+  components           Json     @default("[]")
+  busy                 Boolean  @default(false)
+  error                String?
+  detectedAt           DateTime @default(now())
+
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@unique([deviceId, agentType])
+}
+
+model Project {
+  /// UUID gerado no Desktop Agent. O caminho real só existe no computador do usuário.
+  id            String    @id
+  userId        String
+  deviceId      String
+  name          String
+  /// Referência exibida — nunca usada pelo servidor para acessar arquivos.
+  localPath     String
+  isGitRepo     Boolean   @default(false)
+  repositoryUrl String?
+  currentBranch String?
+  defaultBranch String?
+  settings      Json      @default("{}")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  removedAt     DateTime?
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device        Device         @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  missions      Mission[]
+  tasks         Task[]
+  agentSessions AgentSession[]
+
+  @@index([userId])
+}
+
+model Mission {
+  id                    String        @id @default(cuid())
+  userId                String
+  projectId             String
+  deviceId              String
+  title                 String
+  prompt                String
+  mode                  ExecutionMode
+  status                MissionStatus @default(PLANNING)
+  agentPreference       String
+  planner               String
+  planSummary           String?
+  planSource            String?
+  isolate               Boolean       @default(true)
+  reviewWithSecondAgent Boolean       @default(true)
+  /// Modo orquestrador: IA que comanda, agentes executores e rodadas.
+  orchestratorAgent     String?
+  workerAgents          String[]
+  round                 Int           @default(0)
+  maxRounds             Int           @default(6)
+  /// Equipe: [{ id, agent, model, role, customRole, focus }] — cada membro usa a IA do próprio usuário.
+  team                  Json?
+  orchestratorModel     String?
+  report                String?
+  error                 String?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+  startedAt             DateTime?
+  completedAt           DateTime?
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  device    Device     @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  tasks     Task[]
+  approvals Approval[]
+
+  @@index([userId, createdAt])
+}
+
+model Task {
+  id               String        @id @default(cuid())
+  missionId        String
+  userId           String
+  projectId        String
+  deviceId         String
+  key              String
+  title            String
+  description      String
+  kind             TaskKind
+  status           TaskStatus    @default(PLANNED)
+  selectedAgent    String?
+  agentReason      String?
+  /// Membro da equipe (m1…), modelo e função; escopo de arquivos para escrita em paralelo.
+  memberId         String?
+  model            String?
+  role             String?
+  scope            String[]
+  executionMode    ExecutionMode
+  risk             RiskLevel     @default(LOW)
+  requiresApproval Boolean       @default(false)
+  needsApproval    Boolean       @default(false)
+  approved         Boolean       @default(false)
+  dependsOn        String[]
+  position         Int           @default(0)
+  permission       String        @default("read-only")
+  attempt          Int           @default(0)
+  maxAttempts      Int           @default(2)
+  idempotencyKey   String?       @unique
+  summary          String?
+  result           Json?
+  error            String?
+  changedFiles     String[]
+  branch           String?
+  costUsd          Float?
+  durationMs       Int?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  queuedAt         DateTime?
+  startedAt        DateTime?
+  completedAt      DateTime?
+
+  mission   Mission     @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  device    Device      @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  events    TaskEvent[]
+  approvals Approval[]
+
+  @@index([missionId])
+  @@index([deviceId, status])
+}
+
+model TaskEvent {
+  id        String   @id @default(cuid())
+  taskId    String
+  eventType String
+  message   String
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt])
+}
+
+model Approval {
+  id          String         @id @default(cuid())
+  userId      String
+  missionId   String?
+  taskId      String?
+  requestedBy String
+  approvedBy  String?
+  action      ApprovalAction
+  status      ApprovalStatus @default(PENDING)
+  risk        RiskLevel      @default(LOW)
+  title       String
+  reason      String
+  comment     String?
+  createdAt   DateTime       @default(now())
+  decidedAt   DateTime?
+  expiresAt   DateTime?
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mission Mission? @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  task    Task?    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+model AgentSession {
+  id        String        @id @default(cuid())
+  userId    String
+  deviceId  String
+  projectId String
+  agentType String?
+  shell     String
+  processId Int?
+  status    SessionStatus @default(STARTING)
+  exitCode  Int?
+  startedAt DateTime      @default(now())
+  endedAt   DateTime?
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device  Device  @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+model AuditLog {
+  id               String   @id @default(cuid())
+  actorId          String?
+  actorType        String   @default("user")
+  deviceId         String?
+  action           String
+  resourceType     String
+  resourceId       String?
+  outcome          String   @default("success")
+  ipAddress        String?
+  metadataRedacted Json     @default("{}")
+  createdAt        DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([action])
+}
+
+model OrgPolicy {
+  id          String   @id @default("default")
+  data        Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  level     String    @default("info")
+  title     String
+  message   String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}

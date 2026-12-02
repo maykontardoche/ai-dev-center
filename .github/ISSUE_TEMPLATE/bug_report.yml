@@ -1,0 +1,41 @@
+name: 🐛 Relatar bug
+description: Algo não funciona como deveria.
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: Obrigado por relatar! **Nunca** cole tokens, chaves de API ou conteúdo privado de projetos.
+  - type: textarea
+    id: what
+    attributes:
+      label: O que aconteceu?
+      description: Descreva o problema e o que você esperava que acontecesse.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como reproduzir
+      placeholder: |
+        1. Abrir NEXUS
+        2. Montar equipe com ...
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options: [Painel web, API / NEXUS, Desktop Agent, Adaptador de IA, Instalação / setup, Documentação, Outro]
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Ambiente
+      placeholder: Windows 11, Node 22.x, Claude Code 2.x, Codex 0.x, commit abc123
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs relevantes (sem segredos)
+      render: shell

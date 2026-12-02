@@ -1,0 +1,28 @@
+name: ✨ Sugerir melhoria
+description: Ideia de funcionalidade ou melhoria.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual problema isso resolve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposta
+      description: Como você imagina a solução? Mockups e exemplos ajudam.
+    validations:
+      required: true
+  - type: textarea
+    id: security
+    attributes:
+      label: Impacto em segurança/privacidade
+      description: A ideia mexe com credenciais, execução local, aprovações ou dados do usuário?
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contribuição
+      options:
+        - label: Quero ajudar a implementar

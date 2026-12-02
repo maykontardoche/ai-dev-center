@@ -1,0 +1,41 @@
+{
+  "name": "ai-dev-center",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI Dev Center — orquestrador open source de equipes de IAs de desenvolvimento (Claude Code, Codex, Copilot, Gemini, Cursor) com execução local",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/maykontardoche/ai-dev-center.git"
+  },
+  "homepage": "https://github.com/maykontardoche/ai-dev-center#readme",
+  "bugs": "https://github.com/maykontardoche/ai-dev-center/issues",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "build:packages": "turbo run build --filter=./packages/*",
+    "dev": "turbo run dev --parallel --filter=@adc/api --filter=@adc/web",
+    "dev:api": "pnpm --filter @adc/api dev",
+    "dev:web": "pnpm --filter @adc/web dev",
+    "dev:desktop": "pnpm --filter @adc/desktop dev",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "infra:up": "docker compose -f infrastructure/docker/docker-compose.yml up -d",
+    "infra:down": "docker compose -f infrastructure/docker/docker-compose.yml down",
+    "db:migrate": "pnpm --filter @adc/database migrate:dev",
+    "db:deploy": "pnpm --filter @adc/database migrate:deploy",
+    "db:seed": "pnpm --filter @adc/database seed",
+    "db:studio": "pnpm --filter @adc/database studio",
+    "setup": "pnpm install && pnpm infra:up && pnpm build:packages && pnpm db:deploy && pnpm db:seed"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "turbo": "^2.5.8",
+    "typescript": "5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "name": "@adc/desktop",
+  "productName": "AI Dev Center",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI Dev Center Desktop Agent — elo seguro entre a plataforma e as ferramentas de IA locais",
+  "main": "dist/electron/main.js",
+  "bin": {
+    "adc-agent": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json && electron .",
+    "start": "electron .",
+    "cli": "node dist/cli.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "dist:win": "pnpm build && electron-builder --win nsis"
+  },
+  "dependencies": {
+    "@adc/agent-claude": "workspace:*",
+    "@adc/agent-codex": "workspace:*",
+    "@adc/agent-core": "workspace:*",
+    "@adc/agent-copilot": "workspace:*",
+    "@adc/agent-cursor": "workspace:*",
+    "@adc/agent-gemini": "workspace:*",
+    "@adc/contracts": "workspace:*",
+    "@adc/security": "workspace:*",
+    "@lydell/node-pty": "^1.1.0",
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/xterm": "^5.5.0",
+    "electron-updater": "^6.6.2",
+    "socket.io-client": "^4.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "electron": "^38.2.0",
+    "electron-builder": "^26.0.12",
+    "typescript": "5.9.3",
+    "vitest": "^3.2.4"
+  },
+  "build": {
+    "appId": "br.com.empresa.aidevcenter",
+    "productName": "AI Dev Center",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "renderer/**",
+      "assets/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "requestedExecutionLevel": "asInvoker",
+      "verifyUpdateCodeSignature": true
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "publish": {
+      "provider": "generic",
+      "url": "https://updates.sua-empresa.com.br/ai-dev-center/"
+    }
+  }
+}

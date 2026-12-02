@@ -1,0 +1,16 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Dependências com scripts de instalação permitidos (pnpm bloqueia os demais por padrão).
+allowBuilds:
+  esbuild: true
+  prisma: true
+  "@prisma/client": true
+  "@prisma/engines": true
+  electron: true
+  msgpackr-extract: true
+  sharp: true
+  unrs-resolver: true
+  "@nestjs/core": false
+  electron-winstaller: false

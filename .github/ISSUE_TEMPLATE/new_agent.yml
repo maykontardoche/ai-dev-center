@@ -1,0 +1,35 @@
+name: 🤖 Suporte a nova IA
+description: Propor um adaptador para outra ferramenta de IA (CLI oficial).
+labels: [enhancement, adapter]
+body:
+  - type: input
+    id: tool
+    attributes:
+      label: Ferramenta
+      placeholder: Ex.: Aider, OpenCode, Qwen Code
+    validations:
+      required: true
+  - type: input
+    id: docs
+    attributes:
+      label: Documentação oficial da CLI
+    validations:
+      required: true
+  - type: textarea
+    id: headless
+    attributes:
+      label: Execução não interativa e saída estruturada
+      description: Qual comando/flag executa sem interação e emite JSON/JSONL?
+    validations:
+      required: true
+  - type: textarea
+    id: readonly
+    attributes:
+      label: Como a ferramenta impõe somente leitura e escrita controlada?
+      description: Precisamos de garantia da própria ferramenta (modo plan, sandbox, deny rules...).
+    validations:
+      required: true
+  - type: textarea
+    id: auth
+    attributes:
+      label: Como verificar autenticação sem expor credenciais?
