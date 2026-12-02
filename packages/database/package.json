@@ -21,6 +21,6 @@
     "@types/node": "^22.18.0",
     "dotenv-cli": "^8.0.0",
     "prisma": "6.19.0",
-    "typescript": "5.9.3"
+    "typescript": "7.0.2"
   }
 }
